@@ -21,6 +21,16 @@ themes, and an optional Super Cozy Mode.
 | **Settings** | **Light theme** |
 | ![Settings page](screenshots/Screenshot%202026-12-08%20123156.png) | ![Empty document in the light theme](screenshots/Screenshot%202026-12-08%20124321.png) |
 
+## Download
+
+Installers are attached to the
+[releases](https://github.com/cozyreplay/cozynotepad/releases): `.exe` or `.msi`
+for Windows, `.dmg` for macOS, and `.AppImage`, `.deb` or `.rpm` for Linux.
+
+The installers are not signed by a registered developer, so your system may warn
+you. On Windows, choose "More info" and then "Run anyway". On macOS, try to open
+the app once, then allow it under System Settings, Privacy & Security.
+
 ## Requirements
 
 - [Node.js](https://nodejs.org/) 22.12 or newer (not 23)
@@ -105,7 +115,7 @@ not restored. Saved files are read again from disk; you are told if one has gone
 or has changed underneath unsaved text.
 
 Unsaved text is kept unencrypted in `session.json` in the app's data folder
-(`%APPDATA%\com.cozynotepad.desktop` on Windows). Only the first running copy of
+(`%APPDATA%\io.github.cozyreplay.cozynotepad` on Windows). Only the first running copy of
 the app restores and remembers tabs; further copies ask about unsaved changes
 when closed.
 
@@ -134,6 +144,18 @@ contains any CRLF.
 Files can also be dropped on the window, or passed on the command line (which is
 what "Open with" does). Each opens in a tab. Unsaved text is never replaced this
 way, so with tabs turned off a file dropped onto unsaved text gets its own tab.
+
+## Releasing
+
+Set the new version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and
+`package.json`, run `cargo check --manifest-path src-tauri/Cargo.toml` to update
+the lock file, commit, then push a matching tag:
+
+    git tag v0.1.0
+    git push origin v0.1.0
+
+GitHub Actions builds the installers for all three systems and attaches them to a
+draft release, which you review and publish.
 
 ## Layout
 
