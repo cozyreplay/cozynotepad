@@ -1,0 +1,23 @@
+[package]
+name = "cozy-notepad"
+version = "0.1.0"
+edition = "2021"
+description = "A small, warm notepad for the desktop"
+authors = ["cozyreplay"]
+license = "MIT"
+rust-version = "1.94"
+publish = false
+
+[lib]
+name = "cozy_notepad_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tempfile = "3"

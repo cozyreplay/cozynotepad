@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@import "./cozy.css";
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-chrome: var(--chrome);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+}
+
+:root {
+  color-scheme: light;
+  --paper: #fdf8ee;
+  --chrome: #f2e9d8;
+  --ink: #3b2f24;
+  --muted: #7d6b58;
+  --line: #e0d2b9;
+  --accent: #a9582a;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #231e1a;
+  --chrome: #2d2621;
+  --ink: #ede2d1;
+  --muted: #ab9a85;
+  --line: #433930;
+  --accent: #e69a5f;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Paper gets the text alone, black on white in either theme, over as many pages as it needs. */
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+    background: white;
+    color: black;
+  }
+
+  #root {
+    display: none;
+  }
+}
