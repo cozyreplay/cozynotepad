@@ -3,5 +3,7 @@
   "identifier": "default",
   "description": "Window permissions used by the frontend. File dialogs are opened from Rust.",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-set-title", "core:window:allow-destroy"]
+  "permissions": ["core:default", "core:window:allow-set-title",
+    "core:window:allow-set-always-on-top", "core:window:allow-destroy",
+    "updater:default", "process:allow-restart"]
 }

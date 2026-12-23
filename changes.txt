@@ -1,0 +1,69 @@
+CozyNotepad - bug fixes
+2026-12-23
+
+FILES AND DATA
+
+1. Line ending change lost after a restart
+   Problem: After switching a file between LF and CRLF and restarting before
+            saving, the tab looked saved but the file still had the old ending.
+   Fix:     The tab now comes back marked as unsaved.
+   Where:   src-tauri/src/session.rs, src/lib/files.ts
+
+2. New files were private (Linux and macOS)
+   Problem: Files first saved from the app could be read only by their owner.
+   Fix:     New files get the system's normal permissions. session.json stays
+            private, because it holds unsaved text.
+   Where:   src-tauri/src/document.rs
+
+3. Leftover processes after opening links (Linux and macOS)
+   Problem: Each opened link left a dead process behind until the app quit.
+   Fix:     The app now cleans up after each one.
+   Where:   src-tauri/src/links.rs
+
+4. Saving could overwrite another program's changes
+   Problem: If another program changed a file while it was open here, Save and
+            auto-save replaced those changes without warning. After a second
+            restart, auto-save could also overwrite a file the app had already
+            warned about.
+   Fix:     Save asks before overwriting a file that changed on disk. Auto-save
+            leaves the file alone and shows a message. The warning now survives
+            restarts.
+   Where:   src-tauri/src/document.rs, src-tauri/src/session.rs,
+            src/hooks/useDocument.ts, src/lib/files.ts
+
+5. "Don't save" could keep the unsaved text
+   Problem: With tabs turned off, choosing "Don't save" and then opening the
+            same file again still showed the unsaved text.
+   Fix:     The file is now read again from disk.
+   Where:   src-tauri/src/document.rs, src-tauri/src/recent.rs,
+            src/hooks/useDocument.ts, src/lib/files.ts
+
+EDITOR AND INTERFACE
+
+6. F3 / Next skipped a match
+   Problem: After moving the caret, Next jumped past the nearest match.
+   Fix:     Next goes to the first match after the caret.
+   Where:   src/lib/search.ts, src/hooks/useSearch.ts
+
+7. Caret went off screen
+   Problem: Pressing Enter on an indented line at the bottom of the window, or
+            moving or duplicating lines past the edge, left the caret out of
+            view.
+   Fix:     The view follows the caret.
+   Where:   src/App.tsx, src/lib/editor.ts
+
+8. Tabs started dragging by themselves
+   Problem: After pressing a tab and releasing the button outside it, moving
+            over the tabs later started a drag with no button held.
+   Fix:     A drag only starts while the button is held.
+   Where:   src/components/TabBar.tsx
+
+9. Esc did not close an empty Recent menu
+   Problem: With no recent files, the menu never received the key press.
+   Fix:     The menu now takes focus itself, so Esc closes it.
+   Where:   src/components/Menu.tsx
+
+10. Tooltip named a shortcut that does not exist
+    Problem: The "Trim trailing spaces" button mentioned Ctrl+Shift+Space.
+    Fix:     The shortcut was removed from the tooltip.
+    Where:   src/components/StatusBar.tsx

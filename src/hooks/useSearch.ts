@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isSmallEdit, replaceRange, scrollToOffset } from "../lib/editor";
-import { findMatches, matchFrom, replaceAllEdit, type SearchOptions } from "../lib/search";
+import { findMatches, matchFrom, replaceAllEdit, type SearchOptions, stepMatch } from "../lib/search";
 
 export type Panel = "find" | "replace" | "goto" | null;
 
@@ -71,8 +71,9 @@ export function useSearch(
       setPanel("find");
       setFocusRequest((n) => n + 1);
     } else {
-      if (current < 0) return;
-      setFrom(matches[(current + direction + matches.length) % matches.length].start);
+      if (!editor || current < 0) return;
+      const selection = { start: editor.selectionStart, end: editor.selectionEnd };
+      setFrom(matches[stepMatch(matches, current, direction, selection)].start);
     }
     reveal();
   }

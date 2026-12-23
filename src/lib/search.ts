@@ -32,6 +32,22 @@ export function matchFrom(matches: Match[], offset: number): number {
 }
 
 /**
+ * The match to go to from `current`, wrapping around. Going forward, `current`
+ * itself comes first unless it is what is selected: after the caret has moved, it
+ * is only the next match, which has not been visited yet.
+ */
+export function stepMatch(
+  matches: Match[],
+  current: number,
+  direction: 1 | -1,
+  selection: Match,
+): number {
+  const { start, end } = matches[current];
+  if (direction === 1 && (selection.start !== start || selection.end !== end)) return current;
+  return (current + direction + matches.length) % matches.length;
+}
+
+/**
  * The single edit that replaces every match: the span from the first match to
  * the last, with its new text. One edit means one undo step.
  */

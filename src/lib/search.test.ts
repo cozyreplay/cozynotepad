@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMatches, lineStart, matchFrom, replaceAllEdit } from "./search";
+import { findMatches, lineStart, matchFrom, replaceAllEdit, stepMatch } from "./search";
 
 const plain = { matchCase: false, wholeWord: false };
 const starts = (text: string, query: string, options = plain) =>
@@ -65,5 +65,27 @@ describe("lineStart", () => {
   it("finds line offsets and clamps", () => {
     const text = "ab\ncd\n\nef";
     expect([0, 1, 2, 3, 4, 99].map((n) => lineStart(text, n))).toEqual([0, 0, 3, 6, 7, 7]);
+  });
+});
+
+describe("stepMatch", () => {
+  const matches = findMatches("tea tea tea", "tea", plain);
+  const caret = (at: number) => ({ start: at, end: at });
+
+  it("moves on from the selected match, wrapping at both ends", () => {
+    expect(stepMatch(matches, 0, 1, matches[0])).toBe(1);
+    expect(stepMatch(matches, 2, 1, matches[2])).toBe(0);
+    expect(stepMatch(matches, 0, -1, matches[0])).toBe(2);
+  });
+
+  it("does not skip the match after a caret that has moved", () => {
+    expect(stepMatch(matches, matchFrom(matches, 2), 1, caret(2))).toBe(1);
+    // Past the last match, the next one is the first.
+    expect(stepMatch(matches, matchFrom(matches, 11), 1, caret(11))).toBe(0);
+  });
+
+  it("goes back to the match before a caret that has moved", () => {
+    expect(stepMatch(matches, matchFrom(matches, 6), -1, caret(6))).toBe(1);
+    expect(stepMatch(matches, matchFrom(matches, 11), -1, caret(11))).toBe(2);
   });
 });

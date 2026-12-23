@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
-import { TEXT_LAYOUT } from "../lib/editor";
+import { TEXT_LAYOUT, TYPEWRITER_PADDING } from "../lib/editor";
 import type { Match } from "../lib/search";
 
 /** Most matches drawn at once, centred on the current one. */
@@ -13,10 +13,11 @@ interface Props {
   wrap: boolean;
   fontSize: number;
   fontClass: string;
+  typewriter: boolean;
 }
 
 /** An invisible copy of the text behind the textarea that paints match backgrounds. */
-export function Highlights({ editor, text, matches, current, wrap, fontSize, fontClass }: Props) {
+export function Highlights({ editor, text, matches, current, wrap, fontSize, fontClass, typewriter }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   const sync = () => {
@@ -66,6 +67,7 @@ export function Highlights({ editor, text, matches, current, wrap, fontSize, fon
       className="pointer-events-none absolute top-0 left-0 overflow-hidden text-transparent select-none"
     >
       <div
+        style={typewriter ? TYPEWRITER_PADDING : undefined}
         className={`${TEXT_LAYOUT} ${fontClass} ${wrap ? "wrap-break-word whitespace-pre-wrap" : "w-max min-w-full whitespace-pre"}`}
       >
         {parts}

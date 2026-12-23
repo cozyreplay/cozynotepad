@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caretPosition, countWords, documentTitle, timeAndDate, TITLE_LIMIT } from "./text";
+import { caretPosition, countWords, documentKind, documentTitle, timeAndDate, TITLE_LIMIT, trimTrailing, urlAt } from "./text";
 
 describe("documentTitle", () => {
   it("prefers the file name", () => {
@@ -51,5 +51,52 @@ describe("caretPosition", () => {
     expect(caretPosition("ab\ncd", 2)).toEqual({ line: 1, column: 3 });
     expect(caretPosition("ab\ncd", 3)).toEqual({ line: 2, column: 1 });
     expect(caretPosition("ab\ncd", 5)).toEqual({ line: 2, column: 3 });
+  });
+});
+
+describe("urlAt", () => {
+  const text = "see https://a.com/x?y=1, or (http://b.org/p_(q)). Done";
+
+  it("finds the link under the caret, edges included", () => {
+    expect(urlAt(text, 4)).toBe("https://a.com/x?y=1");
+    expect(urlAt(text, 20)).toBe("https://a.com/x?y=1");
+    expect(urlAt(text, 30)).toBe("http://b.org/p_(q)");
+  });
+
+  it("leaves out trailing punctuation", () => {
+    expect(urlAt(text, 24)).toBeNull();
+    expect(urlAt("https://a.com.", 14)).toBeNull();
+  });
+
+  it("is null away from links", () => {
+    expect(urlAt(text, 1)).toBeNull();
+    expect(urlAt("https://\nx", 3)).toBeNull();
+    expect(urlAt("\nhttps://a.com", 0)).toBeNull();
+    expect(urlAt("", 0)).toBeNull();
+  });
+
+  it("stays on its own line", () => {
+    expect(urlAt("a\nhttp://b.c\nd", 5)).toBe("http://b.c");
+  });
+});
+
+describe("trimTrailing", () => {
+  it("removes spaces and tabs before each line break and at the end", () => {
+    expect(trimTrailing("a  \n \t\nb\t")!.text).toBe("a\n\nb");
+    expect(trimTrailing("a b\n c")).toBeNull();
+    expect(trimTrailing("")).toBeNull();
+  });
+
+  it("maps offsets onto the trimmed text", () => {
+    const { map } = trimTrailing("a  \nb  ")!;
+    expect([0, 1, 2, 3, 4, 5, 7].map(map)).toEqual([0, 1, 1, 1, 2, 3, 3]);
+  });
+});
+
+describe("documentKind", () => {
+  it("knows word processor documents by their extension", () => {
+    expect(documentKind("Letter.ODT")).toBe("ODT");
+    expect(documentKind("a.b.docx")).toBe("DOCX");
+    for (const name of [null, "note.txt", "odt", "note.odt.txt"]) expect(documentKind(name)).toBeNull();
   });
 });

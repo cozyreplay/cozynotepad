@@ -1,7 +1,7 @@
 {
   "name": "cozy-notepad",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A small, warm notepad for the desktop",
   "license": "MIT",
   "author": "cozyreplay",
@@ -17,6 +17,8 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

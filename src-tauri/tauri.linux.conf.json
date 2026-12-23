@@ -1,0 +1,109 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "txt",
+          "text",
+          "log",
+          "ini",
+          "cfg",
+          "conf"
+        ],
+        "name": "Text file",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "text/plain"
+      },
+      {
+        "ext": [
+          "md",
+          "markdown"
+        ],
+        "name": "Markdown file",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "text/markdown"
+      },
+      {
+        "ext": [
+          "csv"
+        ],
+        "name": "CSV file",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "text/csv"
+      },
+      {
+        "ext": [
+          "tsv"
+        ],
+        "name": "TSV file",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "text/tab-separated-values"
+      },
+      {
+        "ext": [
+          "json"
+        ],
+        "name": "JSON file",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "application/json"
+      },
+      {
+        "ext": [
+          "xml"
+        ],
+        "name": "XML file",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "application/xml"
+      },
+      {
+        "ext": [
+          "yaml",
+          "yml"
+        ],
+        "name": "YAML file",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "application/yaml"
+      },
+      {
+        "ext": [
+          "toml"
+        ],
+        "name": "TOML file",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "application/toml"
+      },
+      {
+        "ext": [
+          "odt"
+        ],
+        "name": "OpenDocument text",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "application/vnd.oasis.opendocument.text"
+      },
+      {
+        "ext": [
+          "docx"
+        ],
+        "name": "Word document",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      }
+    ]
+  }
+}

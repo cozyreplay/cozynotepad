@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CozyGlow, CozyShelf } from "./components/Cozy";
 import { Highlights } from "./components/Highlights";
 import { PrintView } from "./components/PrintView";
@@ -8,15 +9,30 @@ import { StatusBar } from "./components/StatusBar";
 import { TabBar } from "./components/TabBar";
 import { Toolbar } from "./components/Toolbar";
 import { UnsavedDialog } from "./components/UnsavedDialog";
+import { UpdateDialog } from "./components/UpdateDialog";
+import { useAmbient } from "./hooks/useAmbient";
 import { useDocument } from "./hooks/useDocument";
 import { useSearch } from "./hooks/useSearch";
 import { clampFontSize, DEFAULT_FONT_SIZE, useSettings } from "./hooks/useSettings";
-import { FONTS, isSmallEdit, replaceRange, scrollToOffset, TEXT_LAYOUT } from "./lib/editor";
-import type { Session } from "./lib/files";
-import { type Edit, indent, newLine, outdent } from "./lib/indent";
+import { useUpdates } from "./hooks/useUpdates";
+import {
+  centerOffset,
+  FONTS,
+  isSmallEdit,
+  replaceRange,
+  scrollToOffset,
+  TEXT_LAYOUT,
+  typeText,
+  TYPEWRITER_MAX_CHARS,
+  TYPEWRITER_PADDING,
+} from "./lib/editor";
+import { clearRecent, listRecent, openLink, type RecentFile, type Session } from "./lib/files";
+import { type Edit, duplicateLines, indent, moveLines, newLine, outdent } from "./lib/indent";
 import { lineStart } from "./lib/search";
-import { documentTitle, timeAndDate } from "./lib/text";
+import { documentTitle, timeAndDate, trimTrailing, urlAt } from "./lib/text";
 import { wheelZoom } from "./lib/zoom";
+
+const RELEASES = "https://github.com/cozyreplay/cozynotepad/releases/latest";
 
 interface View {
   start: number;
@@ -34,6 +50,7 @@ export default function App({ session }: { session: Session }) {
     error,
     pending,
     setContents,
+    setLineEnding,
     undo,
     redo,
     setError,
@@ -43,8 +60,15 @@ export default function App({ session }: { session: Session }) {
     select,
     cycle,
     closeTab,
+    closeTabs,
+    reopen,
+    canReopen,
+    moveTab,
     resolvePending,
-  } = useDocument(session, settings.tabs);
+    holdForRestart,
+  } = useDocument(session, settings.tabs, settings.autoSave);
+  useAmbient(settings.ambient, settings.ambientVolume);
+  const updates = useUpdates(holdForRestart);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   const setCaret = (start: number, end = start) => setSelection({ start, end });
@@ -57,12 +81,31 @@ export default function App({ session }: { session: Session }) {
 
   const closeSettings = () => setSettingsOpen(false);
 
-  // The editor can only take focus once the settings dialog has gone.
-  const settingsWereOpen = useRef(false);
+  const togglePin = () => setSettings((s) => ({ ...s, alwaysOnTop: !s.alwaysOnTop }));
   useEffect(() => {
-    if (settingsWereOpen.current && !settingsOpen) editor?.focus({ preventScroll: true });
-    settingsWereOpen.current = settingsOpen;
-  }, [settingsOpen]);
+    getCurrentWindow()
+      .setAlwaysOnTop(settings.alwaysOnTop)
+      .catch((e) => setError(`Could not change always on top: ${e}`));
+  }, [settings.alwaysOnTop]);
+
+  const [recent, setRecent] = useState<{ x: number; y: number; files: RecentFile[] } | null>(null);
+  const closeRecent = useCallback(() => setRecent(null), []);
+  // Shows the menu under its button, with the list as it is now.
+  function showRecent() {
+    if (busy || pending) return;
+    const box = document.getElementById("recent-button")?.getBoundingClientRect();
+    listRecent()
+      .then((files) => setRecent({ x: box?.left ?? 8, y: box?.bottom ?? 40, files }))
+      .catch((e) => setError(String(e)));
+  }
+
+  // The editor can only take focus once the settings and update dialogs have gone.
+  const pageCovered = settingsOpen || updates.offer !== null;
+  const pageWasCovered = useRef(false);
+  useEffect(() => {
+    if (pageWasCovered.current && !pageCovered) editor?.focus({ preventScroll: true });
+    pageWasCovered.current = pageCovered;
+  }, [pageCovered]);
 
   // Ctrl+wheel (and trackpad pinch) resizes the text. Not passive, so that the
   // webview neither scrolls nor zooms the whole page.
@@ -101,6 +144,25 @@ export default function App({ session }: { session: Session }) {
     search.setFrom(view.start);
   }, [editor]);
 
+  // Typewriter scrolling: keep the caret's line in the middle as you type or move
+  // with the keys. Not while the mouse is placing the caret, which would move the
+  // text out from under it.
+  const pointerDown = useRef(false);
+  useEffect(() => {
+    const release = () => setTimeout(() => (pointerDown.current = false), 0);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!settings.typewriter || !editor || pointerDown.current) return;
+    if (document.activeElement !== editor || doc.contents.length > TYPEWRITER_MAX_CHARS) return;
+    centerOffset(editor, editor.selectionEnd);
+  }, [settings.typewriter, editor, doc.contents, selection.end]);
+
   /** Selection to put back once an undo or redo has been rendered. */
   const restore = useRef<{ start: number; end: number } | null>(null);
   useLayoutEffect(() => {
@@ -115,26 +177,53 @@ export default function App({ session }: { session: Session }) {
   });
 
   function travel(direction: "undo" | "redo") {
-    if (busy || pending || settingsOpen) return;
+    if (busy || pending || pageCovered) return;
     restore.current = direction === "undo" ? undo() : redo();
   }
 
-  /** Applies an indentation edit to the editor, as one undo step. */
-  function applyEdit(target: HTMLTextAreaElement, edit: Edit) {
+  /**
+   * Applies an indentation edit to the editor, as one undo step. `follow` scrolls to
+   * the new selection, for edits that move the caret to another line.
+   */
+  function applyEdit(target: HTMLTextAreaElement, edit: Edit, follow = false) {
     const { start, end, text, selectionStart, selectionEnd } = edit;
     if (isSmallEdit(text)) {
-      replaceRange(target, start, end, text);
+      if (text && start === target.selectionStart && end === target.selectionEnd) {
+        typeText(target, text);
+      } else {
+        replaceRange(target, start, end, text);
+      }
       target.setSelectionRange(selectionStart, selectionEnd);
+      if (follow) scrollToOffset(target, selectionStart);
     } else {
       restore.current = { start: selectionStart, end: selectionEnd };
       setContents(doc.contents.slice(0, start) + text + doc.contents.slice(end));
     }
   }
 
+  function duplicateCurrentLines() {
+    // Only in the editor, not in a search box.
+    if (!editor || busy || document.activeElement !== editor) return;
+    applyEdit(editor, duplicateLines(editor.value, editor.selectionStart, editor.selectionEnd), true);
+  }
+
+  function trimWhitespace() {
+    if (!editor || busy) return;
+    const trimmed = trimTrailing(editor.value);
+    if (!trimmed) return;
+    const { selectionStart: start, selectionEnd: end } = editor;
+    applyEdit(editor, {
+      start: 0,
+      end: editor.value.length,
+      text: trimmed.text,
+      selectionStart: trimmed.map(start),
+      selectionEnd: trimmed.map(end),
+    });
+  }
+
   function insertTimeAndDate() {
     if (!editor || busy) return;
-    editor.focus({ preventScroll: true });
-    document.execCommand("insertText", false, timeAndDate(new Date()));
+    typeText(editor, timeAndDate(new Date()));
   }
 
   // The webview keeps one undo history for the whole window, which cannot follow
@@ -171,19 +260,25 @@ export default function App({ session }: { session: Session }) {
       // Ctrl+Alt is AltGr on many keyboards, so leave it for typing.
       if (e.altKey && ctrl) return;
 
-      // The settings page handles Esc itself. Only text size shortcuts reach past it.
-      if (settingsOpen && key === "escape") return;
+      // Both dialogs handle Esc themselves. Only text size shortcuts reach past the
+      // settings page, and none past the update popup.
+      if (pageCovered && key === "escape") return;
 
       let run: (() => void) | undefined;
       let repeatable = false;
       let inSettings = false;
       if (e.altKey && e.code === "KeyZ") run = toggleWrap;
+      else if (ctrl && !e.shiftKey && key === "t") run = togglePin;
       else if (ctrl && key === ",") {
         run = settingsOpen ? closeSettings : () => setSettingsOpen(true);
         inSettings = true;
-      } else if (key === "escape" && search.panel) run = search.close;
+      }
+      else if (key === "escape" && search.panel) run = search.close;
       else if (key === "f5") run = insertTimeAndDate;
-      else if (ctrl && key === "p") run = () => window.print();
+      else if (ctrl && key === "d") {
+        run = duplicateCurrentLines;
+        repeatable = true;
+      } else if (ctrl && key === "p") run = () => window.print();
       else if (key === "f3") {
         run = () => search.step(e.shiftKey ? -1 : 1);
         repeatable = true;
@@ -197,8 +292,10 @@ export default function App({ session }: { session: Session }) {
           repeatable = true;
         }
       } else if (ctrl && key === "tab") run = () => cycle(e.shiftKey ? -1 : 1);
+      else if (ctrl && e.shiftKey && key === "t") run = reopen;
       else if (ctrl && key === "w") run = () => closeTab(doc.id);
       else if (ctrl && key === "n") run = newTab;
+      else if (ctrl && e.shiftKey && key === "o") run = showRecent;
       else if (ctrl && key === "o") run = () => void open();
       else if (ctrl && key === "s") run = () => void save(e.shiftKey);
       else if (ctrl && (key === "=" || key === "+")) {
@@ -214,7 +311,7 @@ export default function App({ session }: { session: Session }) {
 
       if (!run) return;
       e.preventDefault();
-      if (pending || (settingsOpen && !inSettings)) return;
+      if (pending || updates.offer || (settingsOpen && !inSettings)) return;
       if (repeatable || !e.repeat) run();
     }
     window.addEventListener("keydown", onKeyDown);
@@ -228,12 +325,18 @@ export default function App({ session }: { session: Session }) {
         disabled={busy}
         onNew={newTab}
         onOpen={() => void open()}
+        recent={recent}
+        onRecent={showRecent}
+        onOpenRecent={open}
+        onClearRecent={() => clearRecent().catch((e) => setError(String(e)))}
+        onCloseRecent={closeRecent}
         onSave={() => void save()}
         onSaveAs={() => void save(true)}
         onFind={() => search.open("find")}
         onReplace={() => search.open("replace")}
         onPrint={() => window.print()}
         onToggleWrap={toggleWrap}
+        onTogglePin={togglePin}
         onToggleTheme={() =>
           setSettings((s) => ({ ...s, theme: s.theme === "dark" ? "light" : "dark" }))
         }
@@ -242,7 +345,17 @@ export default function App({ session }: { session: Session }) {
 
       {/* Tabs left over from before tabs were turned off stay reachable. */}
       {(settings.tabs || tabs.length > 1) && (
-        <TabBar tabs={tabs} activeId={doc.id} disabled={busy} onSelect={select} onClose={closeTab} />
+        <TabBar
+          tabs={tabs}
+          activeId={doc.id}
+          disabled={busy}
+          canReopen={canReopen}
+          onSelect={select}
+          onClose={closeTab}
+          onCloseMany={closeTabs}
+          onReopen={reopen}
+          onMove={moveTab}
+        />
       )}
 
       {error && (
@@ -270,6 +383,7 @@ export default function App({ session }: { session: Session }) {
             wrap={settings.wrap}
             fontSize={settings.fontSize}
             fontClass={FONTS[settings.font]}
+            typewriter={settings.typewriter}
           />
         )}
         <textarea
@@ -297,8 +411,25 @@ export default function App({ session }: { session: Session }) {
               search.setFrom(e.currentTarget.selectionStart);
             }
           }}
+          onPointerDown={() => (pointerDown.current = true)}
           onScroll={(e) => remember(e.currentTarget)}
+          onClick={(e) => {
+            if (!e.ctrlKey && !e.metaKey) return;
+            // The click has placed the caret, which says what was clicked.
+            const { value, selectionStart, selectionEnd } = e.currentTarget;
+            const url = selectionStart === selectionEnd ? urlAt(value, selectionStart) : null;
+            if (url) openLink(url).catch((err) => setError(String(err)));
+          }}
           onKeyDown={(e) => {
+            if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !busy && !e.nativeEvent.isComposing) {
+              if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                e.preventDefault();
+                const { value, selectionStart: start, selectionEnd: end } = e.currentTarget;
+                const edit = moveLines(value, start, end, e.key === "ArrowUp" ? -1 : 1);
+                if (edit) applyEdit(e.currentTarget, edit, true);
+                return;
+              }
+            }
             if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || busy) return;
             const { value, selectionStart: start, selectionEnd: end } = e.currentTarget;
             let edit: Edit | null = null;
@@ -312,7 +443,7 @@ export default function App({ session }: { session: Session }) {
             e.preventDefault();
             applyEdit(e.currentTarget, edit);
           }}
-          style={{ fontSize: settings.fontSize }}
+          style={{ fontSize: settings.fontSize, ...(settings.typewriter ? TYPEWRITER_PADDING : {}) }}
           className={`absolute inset-0 size-full resize-none bg-transparent caret-accent outline-none ${TEXT_LAYOUT} ${FONTS[settings.font]}`}
         />
       </div>
@@ -321,11 +452,15 @@ export default function App({ session }: { session: Session }) {
 
       {settings.statusBar && (
         <StatusBar
+          name={doc.name}
           contents={doc.contents}
           caret={selection.start}
           selected={selection.end - selection.start}
           format={doc.format}
           fontSize={settings.fontSize}
+          disabled={busy || !!pending}
+          onToggleLineEnding={() => setLineEnding(!doc.format.crlf)}
+          onTrim={trimWhitespace}
         />
       )}
 
@@ -334,15 +469,27 @@ export default function App({ session }: { session: Session }) {
       <PrintView text={doc.contents} fontClass={FONTS[settings.font]} />
 
       {settingsOpen && !pending && (
-        <SettingsPage settings={settings} onChange={setSettings} onClose={closeSettings} />
+        <SettingsPage
+          settings={settings}
+          onChange={setSettings}
+          updates={updates}
+          onClose={closeSettings}
+        />
+      )}
+
+      {/* After the settings page, so that it opens on top of it. */}
+      {updates.offer && !pending && (
+        <UpdateDialog
+          offer={updates.offer}
+          install={updates.install}
+          onAccept={updates.accept}
+          onClose={updates.close}
+          onReleasePage={() => openLink(RELEASES).catch((e) => setError(String(e)))}
+        />
       )}
 
       {pending && (
-        <UnsavedDialog
-          key={pending.id}
-          name={documentTitle(doc.name, doc.contents)}
-          onChoose={resolvePending}
-        />
+        <UnsavedDialog key={pending.id} name={documentTitle(doc.name, doc.contents)} onChoose={resolvePending} />
       )}
     </div>
   );

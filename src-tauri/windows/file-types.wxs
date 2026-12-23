@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What hooks.nsh does, for the .msi: offers CozyNotepad for these types without
+     making it their default. Uninstalling removes the values again. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="CozyFileTypes" Guid="7d0c9b52-6f0e-4c3b-9a57-2f1f8e4b6a90">
+        <RegistryValue Root="HKLM" Key="Software\Classes\CozyNotepad.Document" Type="string" Value="CozyNotepad document" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\CozyNotepad.Document\DefaultIcon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\CozyNotepad.Document\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe" Name="FriendlyAppName" Type="string" Value="CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities" Name="ApplicationName" Type="string" Value="CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities" Name="ApplicationDescription" Type="string" Value="A small, warm notepad" />
+        <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="CozyNotepad" Type="string" Value="Software\CozyNotepad\Capabilities" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.txt\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".txt" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".txt" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.txt\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.txt\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.txt\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.text\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".text" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".text" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.text\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.text\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.text\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.md\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".md" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".md" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.md\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.md\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.md\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.markdown\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".markdown" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".markdown" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.markdown\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.markdown\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.markdown\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.log\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".log" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".log" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.log\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.log\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.log\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.csv\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".csv" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".csv" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.csv\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.csv\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.csv\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.tsv\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".tsv" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".tsv" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.tsv\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.tsv\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.tsv\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.json\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".json" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".json" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.json\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.json\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.json\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.xml\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".xml" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".xml" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.xml\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.xml\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.xml\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.yaml\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".yaml" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".yaml" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.yaml\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.yaml\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.yaml\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.yml\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".yml" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".yml" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.yml\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.yml\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.yml\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.toml\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".toml" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".toml" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.toml\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.toml\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.toml\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.ini\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".ini" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".ini" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.ini\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.ini\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.ini\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.cfg\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".cfg" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".cfg" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.cfg\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.cfg\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.cfg\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.conf\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".conf" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".conf" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.conf\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.conf\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.conf\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.odt\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".odt" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".odt" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.odt\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.odt\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.odt\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="Software\Classes\.docx\OpenWithProgids" Name="CozyNotepad.Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\cozy-notepad.exe\SupportedTypes" Name=".docx" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\CozyNotepad\Capabilities\FileAssociations" Name=".docx" Type="string" Value="CozyNotepad.Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.docx\shell\CozyNotepad" Type="string" Value="Open with CozyNotepad" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.docx\shell\CozyNotepad" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.docx\shell\CozyNotepad\command" Type="string" Value="&quot;[INSTALLDIR]cozy-notepad.exe&quot; &quot;%1&quot;" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

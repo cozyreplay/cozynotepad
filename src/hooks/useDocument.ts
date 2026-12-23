@@ -6,12 +6,14 @@ import {
   openDocument,
   type OpenedFile,
   openPendingDocument,
+  openRecent,
+  reopenDocument,
   saveDocument,
   saveSession,
   type Session,
 } from "../lib/files";
 import * as history from "../lib/history";
-import { documentTitle } from "../lib/text";
+import { documentKind, documentTitle } from "../lib/text";
 
 export interface Doc {
   /** Identifies the tab here and in Rust. Never reused. */
@@ -20,6 +22,12 @@ export interface Doc {
   contents: string;
   saved: string;
   format: Format;
+  /** The line ending was changed since the last save, which counts as an unsaved change. */
+  formatChanged?: boolean;
+  /** Its file changed on disk under unsaved text. Auto-save leaves it until it is saved by hand. */
+  conflict?: boolean;
+  /** Saving would remove its file's formatting. Auto-save leaves it, as with a conflict. */
+  formatted?: boolean;
   history: history.History;
 }
 
@@ -28,9 +36,24 @@ interface Pending {
   /** "new" and "open" replace the tab, which only happens with tabs turned off. */
   action: "closeTab" | "closeWindow" | "new" | "open";
   id: number;
+  /** For "open": the Recent entry to open, rather than asking for a file. */
+  recent?: number;
   /** Tabs already dealt with while closing the window. */
   done: number[];
+  /** For "closeTab" with several tabs: the unsaved ones still to ask about... */
+  queue?: number[];
+  /** ...and the ones without changes, closed once every question is answered. */
+  clean?: number[];
 }
+
+/** A closed tab that Ctrl+Shift+T can bring back, and where it was. */
+interface Closed {
+  doc: Doc;
+  index: number;
+}
+
+/** How many closed tabs are remembered. */
+const CLOSED_LIMIT = 20;
 
 const blank = (id: number): Doc => ({
   id,
@@ -42,22 +65,26 @@ const blank = (id: number): Doc => ({
   history: history.emptyHistory,
 });
 
-const isDirty = (doc: Doc) => doc.contents !== doc.saved;
+export const isDirty = (doc: Doc) => doc.contents !== doc.saved || doc.formatChanged === true;
 
 /** An empty, never-edited tab, which opening a file may take over. */
 const isUntouched = (doc: Doc) =>
   doc.name === null && doc.contents === "" && doc.history === history.emptyHistory;
 
+/** How often auto-save looks for changes, and how long typing must have paused for it. */
+const AUTO_SAVE_EVERY = 10_000;
+const AUTO_SAVE_PAUSE = 1_500;
+
 /** How long typing must pause before the session is written. */
 const SESSION_DELAY = 500;
 
-function initialState({ tabs, active }: Session) {
+function initialState({ tabs, active }: Session): { tabs: Doc[]; activeId: number } {
   if (tabs.length === 0) return { tabs: [blank(0)], activeId: 0 };
   return { tabs: tabs.map((t) => ({ ...t, history: history.emptyHistory })), activeId: active };
 }
 
 /** With `tabsEnabled` off, new and opened documents take the place of the current one. */
-export function useDocument(session: Session, tabsEnabled: boolean) {
+export function useDocument(session: Session, tabsEnabled: boolean, autoSave: boolean) {
   const [state, setState] = useState(() => initialState(session));
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,6 +100,9 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
   tabsEnabledRef.current = tabsEnabled;
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
+  /** Recently closed tabs, the latest last. Not kept between runs. */
+  const closed = useRef<Closed[]>([]);
+  const [closedCount, setClosedCount] = useState(0);
   const lastId = useRef(Math.max(...state.tabs.map((t) => t.id)));
   /** The latest session write. Each waits for the one before, so they land in order. */
   const written = useRef(Promise.resolve());
@@ -84,6 +114,7 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
         id: t.id,
         format: t.format,
         draft: isDirty(t) ? { contents: t.contents, saved: t.saved } : null,
+        conflict: t.conflict === true,
       }));
       return saveSession(entries, activeId);
     };
@@ -124,19 +155,101 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
     }
   }, []);
 
+  /** Writes a tab to its file. To be run through `exclusive`. */
+  const store = useCallback(
+    async (id: number, saveAs: boolean, ask: boolean) => {
+      const target = stateRef.current.tabs.find((t) => t.id === id);
+      if (!target) return null;
+      const { contents, format } = target;
+      const outcome = await saveDocument(id, contents, format, saveAs, ask);
+      if (outcome.status === "saved") {
+        const { name } = outcome;
+        update(id, (d) => ({
+          ...d,
+          name,
+          saved: contents,
+          formatChanged: false,
+          conflict: false,
+          formatted: false,
+        }));
+      } else if (outcome.status === "changed") {
+        update(id, (d) => ({ ...d, conflict: true }));
+      } else if (outcome.status === "formatted") {
+        update(id, (d) => ({ ...d, formatted: true }));
+      }
+      return outcome;
+    },
+    [update],
+  );
+
   const save = useCallback(
     (saveAs = false, id = stateRef.current.activeId) =>
-      exclusive(async () => {
-        const target = stateRef.current.tabs.find((t) => t.id === id);
-        if (!target) return false;
-        const { contents, format } = target;
-        const name = await saveDocument(id, contents, format, saveAs);
-        if (name === null) return false;
-        update(id, (d) => ({ ...d, name, saved: contents }));
-        return true;
-      }),
-    [exclusive, update],
+      exclusive(async () => (await store(id, saveAs, true))?.status === "saved"),
+    [exclusive, store],
   );
+
+  /** The error auto-save showed last, which its next success takes away again. */
+  const autoSaveError = useRef<string | null>(null);
+
+  /**
+   * Saves every changed tab that has a file, one after the other, without asking
+   * anything. Stops at a failure, but only skips files that need a decision.
+   */
+  const saveAll = useCallback(async () => {
+    const conflicts: string[] = [];
+    let failure: string | null = null;
+    let tried = false;
+    for (const t of stateRef.current.tabs) {
+      if (blocked() || failure !== null) break;
+      if (t.name === null || t.conflict || t.formatted || !isDirty(t)) continue;
+      tried = true;
+      // Keeps the message showing, which may be about something else.
+      await exclusive(async () => {
+        try {
+          const outcome = await store(t.id, false, false);
+          if (outcome?.status === "changed") {
+            conflicts.push(
+              `${outcome.name} was changed by another program, so it was not auto-saved. ` +
+                "Save it yourself to choose what to keep.",
+            );
+          } else if (outcome?.status === "formatted") {
+            conflicts.push(
+              `${outcome.name} may have formatting that saving would remove, so it was not ` +
+                "auto-saved. Save it yourself to choose what to keep.",
+            );
+          }
+        } catch (e) {
+          failure = String(e);
+        }
+        return failure === null;
+      }, true);
+    }
+    if (!tried) return;
+    const previous = autoSaveError.current;
+    const message = [...conflicts, ...(failure === null ? [] : [failure])].join(" ");
+    autoSaveError.current = failure === null ? null : message;
+    if (message) setError(message);
+    else if (previous !== null) setError((shown) => (shown === previous ? null : shown));
+  }, [exclusive, store]);
+
+  // Auto-save: when the window loses focus, and while typing goes on. The editor is
+  // read-only during a save, so a timed one waits for a pause in typing.
+  const lastEdit = useRef(0);
+  useEffect(() => {
+    lastEdit.current = Date.now();
+  }, [state]);
+  useEffect(() => {
+    if (!autoSave) return;
+    const onBlur = () => void saveAll();
+    const timer = setInterval(() => {
+      if (Date.now() - lastEdit.current >= AUTO_SAVE_PAUSE) void saveAll();
+    }, AUTO_SAVE_EVERY);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [autoSave, saveAll]);
 
   /** Puts an empty document in place of a tab, without asking. */
   const replaceWithBlank = useCallback(
@@ -182,12 +295,19 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
     [activate],
   );
 
-  /** Shows the file dialog. The file gets its own tab, or the current one's place. */
+  /**
+   * Shows the file dialog, or opens the Recent entry `recent`. The file gets its
+   * own tab, or the current one's place. `discard` is a tab whose changes the user
+   * gave up; opening its own file again then shows what is on disk.
+   */
   const openFile = useCallback(
-    () =>
+    (recent?: number, discard: number | null = null) =>
       exclusive(async () => {
         const requested = ++lastId.current;
-        const file = await openDocument(requested);
+        const file =
+          recent === undefined
+            ? await openDocument(requested, discard)
+            : await openRecent(requested, recent, discard);
         if (file === null) return false;
         await show(file, requested, (current) => !tabsEnabledRef.current || isUntouched(current));
         return true;
@@ -250,47 +370,103 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
     setState((s) => ({ tabs: [...s.tabs, blank(id)], activeId: id }));
   }, [replaceWithBlank]);
 
-  const open = useCallback(() => {
+  const open = useCallback((recent?: number) => {
     if (blocked()) return;
     const { tabs, activeId } = stateRef.current;
     const current = tabs.find((t) => t.id === activeId)!;
     if (!tabsEnabledRef.current && isDirty(current)) {
-      setPending({ action: "open", id: activeId, done: [] });
+      setPending({ action: "open", id: activeId, done: [], recent });
     } else {
-      void openFile();
+      void openFile(recent);
     }
   }, [openFile]);
 
-  /** Removes a tab without asking. The last one is replaced by an empty tab. */
+  /** Removes tabs without asking. If none is left, an empty tab takes over. */
   const discard = useCallback(
-    (id: number) =>
+    (ids: number[]) =>
       exclusive(async () => {
-        await closeDocument(id);
+        const before = stateRef.current.tabs;
+        for (const id of ids) await closeDocument(id);
+        const gone = before
+          .map((doc, index) => ({ doc, index }))
+          .filter(({ doc }) => ids.includes(doc.id) && !isUntouched(doc));
+        if (gone.length) {
+          closed.current = [...closed.current, ...gone].slice(-CLOSED_LIMIT);
+          setClosedCount(closed.current.length);
+        }
         const spare = blank(++lastId.current);
         setState((s) => {
-          const index = s.tabs.findIndex((t) => t.id === id);
-          if (index < 0) return s;
-          const rest = s.tabs.filter((t) => t.id !== id);
+          const rest = s.tabs.filter((t) => !ids.includes(t.id));
+          if (rest.length === s.tabs.length) return s;
           const tabs = rest.length ? rest : [spare];
-          const neighbor = tabs[Math.min(index, tabs.length - 1)].id;
-          return { tabs, activeId: s.activeId === id ? neighbor : s.activeId };
+          if (!ids.includes(s.activeId)) return { tabs, activeId: s.activeId };
+          // The nearest tab that stays, looking right first.
+          const at = s.tabs.findIndex((t) => t.id === s.activeId);
+          const after = s.tabs.slice(at).find((t) => !ids.includes(t.id));
+          const prior = s.tabs.slice(0, at).reverse().find((t) => !ids.includes(t.id));
+          return { tabs, activeId: (after ?? prior ?? spare).id };
         });
         return true;
       }),
     [exclusive],
   );
 
-  const closeTab = useCallback(
-    (id: number) => {
+  /** Closes tabs, asking about the unsaved ones first. Cancelling stops there. */
+  const closeTabs = useCallback(
+    (ids: number[]) => {
       if (blocked()) return;
-      const target = stateRef.current.tabs.find((t) => t.id === id);
-      if (!target) return;
-      if (!isDirty(target)) return void discard(id);
-      activate(id);
-      setPending({ action: "closeTab", id, done: [] });
+      const targets = stateRef.current.tabs.filter((t) => ids.includes(t.id));
+      const [first, ...queue] = targets.filter(isDirty).map((t) => t.id);
+      const clean = targets.filter((t) => !isDirty(t)).map((t) => t.id);
+      if (first === undefined) {
+        if (clean.length) void discard(clean);
+        return;
+      }
+      activate(first);
+      setPending({ action: "closeTab", id: first, done: [], queue, clean });
     },
     [activate, discard],
   );
+
+  const closeTab = useCallback((id: number) => closeTabs([id]), [closeTabs]);
+
+  /** Brings back the tab closed last, with its text and undo history. */
+  const reopen = useCallback(() => {
+    if (blocked()) return;
+    const entry = closed.current.pop();
+    if (!entry) return;
+    setClosedCount(closed.current.length);
+    void exclusive(async () => {
+      const id = ++lastId.current;
+      const kept = await reopenDocument(entry.doc.id, id);
+      // Without its file the text comes back as an unsaved, unnamed document.
+      const base = kept || entry.doc.name === null ? entry.doc : { ...entry.doc, name: null, saved: "" };
+      const doc = { ...base, id };
+      setState((s) => {
+        // An empty tab that is all there is makes way, as it does for an opened file.
+        if (s.tabs.length === 1 && isUntouched(s.tabs[0])) return { tabs: [doc], activeId: id };
+        const tabs = [...s.tabs];
+        tabs.splice(Math.min(entry.index, tabs.length), 0, doc);
+        return { tabs, activeId: id };
+      });
+      return true;
+    }).then((ok) => {
+      if (ok) return;
+      closed.current.push(entry);
+      setClosedCount(closed.current.length);
+    });
+  }, [exclusive]);
+
+  /** Moves a tab so that `to` others come before it. */
+  const moveTab = useCallback((id: number, to: number) => {
+    setState((s) => {
+      const tab = s.tabs.find((t) => t.id === id);
+      if (!tab) return s;
+      const others = s.tabs.filter((t) => t !== tab);
+      others.splice(Math.max(0, Math.min(to, others.length)), 0, tab);
+      return others.every((t, i) => t === s.tabs[i]) ? s : { ...s, tabs: others };
+    });
+  }, []);
 
   /** Asks about the next unsaved tab. Returns false if there is none left. */
   const askBeforeClosing = useCallback(
@@ -312,11 +488,18 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
       const { action, id } = current;
       if (choice === "save" && !(await save(false, id))) return;
       if (action === "closeTab") {
-        await discard(id);
+        if (!(await discard([id]))) return;
+        const [next, ...queue] = current.queue ?? [];
+        if (next === undefined) {
+          if (current.clean?.length) await discard(current.clean);
+          return;
+        }
+        activate(next);
+        setPending({ ...current, id: next, queue });
       } else if (action === "new") {
         await replaceWithBlank(id);
       } else if (action === "open") {
-        await openFile();
+        await openFile(current.recent, choice === "discard" ? id : null);
       } else if (!askBeforeClosing([...current.done, id])) {
         await exclusive(async () => {
           await getCurrentWindow().destroy();
@@ -324,7 +507,7 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
         });
       }
     },
-    [save, discard, replaceWithBlank, openFile, askBeforeClosing, exclusive],
+    [save, discard, replaceWithBlank, openFile, askBeforeClosing, exclusive, activate],
   );
 
   useEffect(() => {
@@ -340,6 +523,41 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
     });
     return () => void unlisten.then((off) => off());
   }, [remember, askBeforeClosing]);
+
+  /**
+   * Runs `task`, which ends the app, once the tabs are remembered for the next run.
+   * Files stay as they are meanwhile. Rejects if unsaved text would be lost.
+   */
+  const holdForRestart = useCallback(
+    async (task: () => Promise<void>) => {
+      if (blocked()) throw new Error("Another file operation is still running. Try again in a moment.");
+      busyRef.current = true;
+      setBusy(true);
+      try {
+        await remember().catch(() => {
+          if (stateRef.current.tabs.some(isDirty)) {
+            throw new Error("Your unsaved text cannot be kept through a restart. Save it first, then try again.");
+          }
+        });
+        await task();
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    },
+    [remember],
+  );
+
+  /** Saves the active document with the other line ending. */
+  const setLineEnding = useCallback(
+    (crlf: boolean) => {
+      if (blocked()) return;
+      update(stateRef.current.activeId, (d) =>
+        documentKind(d.name) || d.format.crlf === crlf ? d : { ...d, format: { ...d.format, crlf }, formatChanged: true },
+      );
+    },
+    [update],
+  );
 
   const heading = documentTitle(doc.name, doc.contents);
   useEffect(() => {
@@ -395,6 +613,7 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
     error,
     pending,
     setContents,
+    setLineEnding,
     undo: () => travel(history.undo),
     redo: () => travel(history.redo),
     setError,
@@ -404,6 +623,11 @@ export function useDocument(session: Session, tabsEnabled: boolean) {
     select,
     cycle,
     closeTab,
+    closeTabs,
+    reopen,
+    canReopen: closedCount > 0,
+    moveTab,
     resolvePending,
+    holdForRestart,
   };
 }

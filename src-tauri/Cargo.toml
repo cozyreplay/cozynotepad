@@ -1,6 +1,6 @@
 [package]
 name = "cozy-notepad"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "A small, warm notepad for the desktop"
 authors = ["cozyreplay"]
@@ -16,8 +16,16 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+quick-xml = "0.42"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-process = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
 tempfile = "3"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+glib = "0.22" # the version GTK uses

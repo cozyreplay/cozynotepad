@@ -56,6 +56,49 @@ export function outdent(text: string, start: number, end: number): Edit | null {
   return { ...edit, selectionStart: move(start), selectionEnd: move(end) };
 }
 
+/** Swaps the selected lines with the line above or below, keeping the selection on them. Null at the edge. */
+export function moveLines(text: string, start: number, end: number, direction: -1 | 1): Edit | null {
+  const { from, to } = selectedLines(text, start, end);
+  const block = text.slice(from, to);
+  if (direction === -1) {
+    if (from === 0) return null;
+    const previousFrom = startOfLine(text, from - 1);
+    const previous = text.slice(previousFrom, from - 1);
+    const shift = previous.length + 1;
+    return {
+      start: previousFrom,
+      end: to,
+      text: `${block}\n${previous}`,
+      selectionStart: start - shift,
+      selectionEnd: end - shift,
+    };
+  }
+  if (to === text.length) return null;
+  const nextEnd = text.indexOf("\n", to + 1);
+  const next = text.slice(to + 1, nextEnd === -1 ? text.length : nextEnd);
+  const shift = next.length + 1;
+  return {
+    start: from,
+    end: to + 1 + next.length,
+    text: `${next}\n${block}`,
+    selectionStart: start + shift,
+    selectionEnd: end + shift,
+  };
+}
+
+/** Copies the selected lines just below themselves and selects the copy. */
+export function duplicateLines(text: string, start: number, end: number): Edit {
+  const { from, to } = selectedLines(text, start, end);
+  const shift = to - from + 1;
+  return {
+    start: to,
+    end: to,
+    text: `\n${text.slice(from, to)}`,
+    selectionStart: start + shift,
+    selectionEnd: end + shift,
+  };
+}
+
 /** A line break that carries the current line's indentation. Null if there is none to carry. */
 export function newLine(text: string, start: number, end: number): Edit | null {
   const spaces = text.slice(startOfLine(text, start), start).match(/^[\t ]*/)![0];

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "CozyNotepad",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "io.github.cozyreplay.cozynotepad",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -16,6 +16,13 @@
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost",
       "devCsp": null
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZFMjE0NzU3QkYxNkEwMzAKUldRd29CYS9WMGNoYmpxL0VHVjFHVHk4QVhJQWcwMkNzVUFUejlQa3lGSXUwYTdWK2g2Z2I5Wm4K",
+      "endpoints": ["https://github.com/cozyreplay/cozynotepad/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
     }
   },
   "bundle": {

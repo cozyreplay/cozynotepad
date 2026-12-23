@@ -1,10 +1,14 @@
-import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from "react";
+// Not inlined: the CSP does not allow data: images.
+import icon from "../../app-icon.svg?no-inline";
 import { clampFontSize, DEFAULT_FONT_SIZE, type Settings } from "../hooks/useSettings";
+import type { Updates } from "../hooks/useUpdates";
 import { Button } from "./Button";
 
 interface Props {
   settings: Settings;
   onChange: Dispatch<SetStateAction<Settings>>;
+  updates: Updates;
   onClose: () => void;
 }
 
@@ -22,8 +26,39 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
+const LOGO_CLICKS = 5;
+/** A longer pause between clicks starts the count over. */
+const LOGO_PAUSE = 2000;
+
+/** The app's logo. Five quick clicks turn developer mode on or off. */
+function Logo({ developerMode, onToggle }: { developerMode: boolean; onToggle: () => void }) {
+  const clicks = useRef({ count: 0, last: 0 });
+  const [toggled, setToggled] = useState(false);
+
+  function click() {
+    const now = Date.now();
+    const { count, last } = clicks.current;
+    const next = now - last > LOGO_PAUSE ? 1 : count + 1;
+    clicks.current = { count: next % LOGO_CLICKS, last: now };
+    if (next < LOGO_CLICKS) return;
+    setToggled(true);
+    onToggle();
+  }
+
+  return (
+    <footer className="flex flex-col items-center gap-2 pt-8 pb-4">
+      <button type="button" aria-label="CozyNotepad" onClick={click} className="outline-accent">
+        <img src={icon} alt="" draggable={false} className="size-8" />
+      </button>
+      <p role="status" className="min-h-4 text-xs text-muted">
+        {developerMode ? "Developer mode is on" : toggled && "Developer mode is off"}
+      </p>
+    </footer>
+  );
+}
+
 /** A full-window page. As a modal dialog, it keeps focus and input off the editor behind it. */
-export function SettingsPage({ settings, onChange, onClose }: Props) {
+export function SettingsPage({ settings, onChange, updates, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -37,7 +72,7 @@ export function SettingsPage({ settings, onChange, onClose }: Props) {
   const resize = (delta: number) =>
     onChange((s) => ({ ...s, fontSize: clampFontSize(s.fontSize + delta) }));
 
-  const toggle = (key: "wrap" | "tabs" | "statusBar" | "spellCheck" | "superCozy", label: string) => (
+  const toggle = (key: "wrap" | "tabs" | "statusBar" | "spellCheck" | "superCozy" | "autoSave" | "typewriter", label: string) => (
     <input
       type="checkbox"
       aria-label={label}
@@ -81,6 +116,30 @@ export function SettingsPage({ settings, onChange, onClose }: Props) {
         <Row label="Super Cozy Mode" hint="Candlelight, drifting embers and a sleeping cat">
           {toggle("superCozy", "Super Cozy Mode")}
         </Row>
+        <Row label="Ambient sound" hint="Soft rain, a crackling fire or a fire in a storm, made on the fly">
+          <select
+            aria-label="Ambient sound"
+            value={settings.ambient}
+            onChange={(e) => set("ambient", e.target.value as Settings["ambient"])}
+            className={SELECT}
+          >
+            <option value="off">Off</option>
+            <option value="rain">Rain</option>
+            <option value="fire">Fireplace</option>
+            <option value="storm-fire">Fireplace during a Thunderstorm</option>
+          </select>
+          <input
+            type="range"
+            aria-label="Ambient volume"
+            min={0}
+            max={1}
+            step={0.05}
+            value={settings.ambientVolume}
+            disabled={settings.ambient === "off"}
+            onChange={(e) => set("ambientVolume", Number(e.target.value))}
+            className="ml-2 w-24 accent-accent disabled:opacity-50"
+          />
+        </Row>
         <Row label="Font">
           <select
             aria-label="Font"
@@ -116,6 +175,32 @@ export function SettingsPage({ settings, onChange, onClose }: Props) {
         >
           {toggle("tabs", "Tabs")}
         </Row>
+        <Row
+          label="Typewriter scrolling"
+          hint="Keeps the line you are typing on in the middle of the window"
+        >
+          {toggle("typewriter", "Typewriter scrolling")}
+        </Row>
+        <Row
+          label="Auto-save"
+          hint="Saves open files when the window loses focus and every few seconds while you type. Untitled tabs are not saved."
+        >
+          {toggle("autoSave", "Auto-save")}
+        </Row>
+        <Row label="Updates" hint={updates.status ?? `You have version ${updates.version}`}>
+          <Button disabled={updates.checking} onClick={updates.checkNow}>
+            {updates.checking ? "Checking…" : "Check for updates"}
+          </Button>
+        </Row>
+        {settings.developerMode && (
+          <Row label="Example update popup" hint="Developer mode. Nothing is downloaded or installed.">
+            <Button onClick={updates.showExample}>Show</Button>
+          </Row>
+        )}
+        <Logo
+          developerMode={settings.developerMode}
+          onToggle={() => set("developerMode", !settings.developerMode)}
+        />
       </div>
     </dialog>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Ambience } from "../lib/ambient";
 
 export interface Settings {
   theme: "light" | "dark";
@@ -9,6 +10,14 @@ export interface Settings {
   statusBar: boolean;
   spellCheck: boolean;
   superCozy: boolean;
+  autoSave: boolean;
+  alwaysOnTop: boolean;
+  typewriter: boolean;
+  ambient: Ambience;
+  /** 0 to 1. */
+  ambientVolume: number;
+  /** Hidden: turned on and off by clicking the logo in Settings five times. */
+  developerMode: boolean;
 }
 
 const KEY = "cozy-notepad:settings";
@@ -25,6 +34,12 @@ function load(): Settings {
     statusBar: true,
     spellCheck: false,
     superCozy: false,
+    autoSave: false,
+    alwaysOnTop: false,
+    typewriter: false,
+    ambient: "off",
+    ambientVolume: 0.4,
+    developerMode: false,
   };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
