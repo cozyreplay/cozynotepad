@@ -39,8 +39,8 @@ the app once, then allow it under System Settings, Privacy & Security.
 - The [Tauri system dependencies](https://tauri.app/start/prerequisites/) for
   your operating system
 
-CozyNotepad is developed on Windows. Tauri also targets macOS and Linux, but
-treat those builds as untested.
+CozyNotepad is developed on Windows and Linux. Tauri also targets macOS, but treat
+that build as untested.
 
 ## Run
 
